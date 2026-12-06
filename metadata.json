@@ -1,0 +1,6 @@
+{
+  "name": "야구장 원정기 — 원정 야구팬을 위한 관광정보",
+  "description": "TiDB Cloud 기반 원정 야구팬 관광정보 웹서비스의 데이터베이스 연결 테스트 및 구장 목록 조회",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
