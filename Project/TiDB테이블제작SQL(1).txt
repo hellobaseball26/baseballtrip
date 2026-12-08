@@ -1,0 +1,634 @@
+CREATE DATABASE IF NOT EXISTS baseballtrip;
+
+USE baseballtrip;
+
+CREATE TABLE IF NOT EXISTS raw_place (
+    stadium_id INT,
+    contentid INT,
+    contenttypeid INT,
+    title VARCHAR(100),
+    addr1 VARCHAR(255),
+    mapx DECIMAL(30,20),
+    mapy DECIMAL(30,20),
+    dist DECIMAL(30,20)
+);
+
+SHOW TABLES;
+
+DESC raw_place;
+SELECT COUNT(*) FROM baseballtrip.raw_place;
+SELECT * FROM baseballtrip.raw_place
+LIMIT 10;
+CREATE TABLE IF NOT EXISTS stadium (
+    stadium_id INT PRIMARY KEY,
+    stadium_name VARCHAR(100) NOT NULL,
+    team VARCHAR(50) NOT NULL,
+    city VARCHAR(30) NOT NULL,
+    address VARCHAR(255) NOT NULL,
+    latitude DECIMAL(10,7) NOT NULL,
+    longitude DECIMAL(10,7) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS place_type (
+    type_id INT PRIMARY KEY,
+    type_name VARCHAR(30) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS place (
+    place_id INT PRIMARY KEY,
+    stadium_id INT NOT NULL,
+    type_id INT NOT NULL,
+    place_name VARCHAR(100) NOT NULL,
+    address VARCHAR(255) NOT NULL,
+    distance INT NOT NULL,
+    latitude DECIMAL(10,7) NOT NULL,
+    longitude DECIMAL(10,7) NOT NULL,
+    indoor ENUM('indoor', 'outdoor', 'unknown')
+        NOT NULL DEFAULT 'unknown',
+
+    FOREIGN KEY (stadium_id)
+        REFERENCES stadium(stadium_id),
+    FOREIGN KEY (type_id)
+        REFERENCES place_type(type_id)
+);
+CREATE TABLE IF NOT EXISTS fan (
+    fan_id INT PRIMARY KEY AUTO_INCREMENT,
+    nickname VARCHAR(30) NOT NULL,
+    favorite_team VARCHAR(50) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS travel (
+    travel_id INT PRIMARY KEY AUTO_INCREMENT,
+    fan_id INT NOT NULL,
+    stadium_id INT NOT NULL,
+    travel_name VARCHAR(100) NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    game_cancel BOOLEAN NOT NULL DEFAULT FALSE,
+
+    FOREIGN KEY (fan_id)
+        REFERENCES fan(fan_id),
+    FOREIGN KEY (stadium_id)
+        REFERENCES stadium(stadium_id)
+);
+CREATE TABLE IF NOT EXISTS travel_plan (
+    plan_id INT PRIMARY KEY AUTO_INCREMENT,
+    travel_id INT NOT NULL,
+    place_id INT NOT NULL,
+    visit_date DATE NOT NULL,
+    visit_time TIME,
+    memo VARCHAR(255),
+
+    FOREIGN KEY (travel_id)
+        REFERENCES travel(travel_id),
+    FOREIGN KEY (place_id)
+        REFERENCES place(place_id)
+);
+SHOW TABLES;
+SELECT
+    TABLE_NAME,
+    COLUMN_NAME,
+    REFERENCED_TABLE_NAME,
+    REFERENCED_COLUMN_NAME
+FROM information_schema.KEY_COLUMN_USAGE
+WHERE TABLE_SCHEMA = 'baseballtrip'
+AND REFERENCED_TABLE_NAME IS NOT NULL;
+SELECT 'raw_place' AS table_name,
+       COUNT(*) AS row_count FROM raw_place
+UNION ALL
+SELECT 'stadium', COUNT(*) FROM stadium
+UNION ALL
+SELECT 'place_type', COUNT(*) FROM place_type
+UNION ALL
+SELECT 'place', COUNT(*) FROM place
+UNION ALL
+SELECT 'fan', COUNT(*) FROM fan
+UNION ALL
+SELECT 'travel', COUNT(*) FROM travel
+UNION ALL
+SELECT 'travel_plan', COUNT(*) FROM travel_plan;
+USE baseballtrip;
+
+-- 1. 야구장 데이터 삽입
+
+INSERT INTO stadium
+VALUES
+(1, '창원NC파크', 'NC 다이노스', '창원',
+ '경상남도 창원시 마산회원구 삼호로 63',
+ 35.222444, 128.581833),
+
+(2, '사직야구장', '롯데 자이언츠', '부산',
+ '부산광역시 동래구 사직로 45',
+ 35.194028, 129.061611),
+
+(3, '삼성 라이온즈 파크', '삼성 라이온즈', '대구',
+ '대구광역시 수성구 야구전설로 1',
+ 35.840917, 128.681611),
+
+(4, '한화생명 볼파크', '한화 이글스', '대전',
+ '대전광역시 중구 대종로 373',
+ 36.316250, 127.431444),
+
+(5, '기아 챔피언스 필드', 'KIA 타이거즈', '광주',
+ '광주광역시 북구 서림로 10',
+ 35.168139, 126.889111);
+
+
+-- 2. 관광시설 유형 데이터 삽입
+
+INSERT INTO place_type
+VALUES
+(12, '관광지'),
+(14, '문화시설'),
+(32, '숙박시설'),
+(39, '음식점');
+
+
+-- 3. 관광시설 데이터 변환 및 삽입
+
+INSERT INTO place (
+    place_id,
+    stadium_id,
+    type_id,
+    place_name,
+    address,
+    distance,
+    latitude,
+    longitude,
+    indoor
+)
+SELECT
+    contentid,
+    stadium_id,
+    contenttypeid,
+    title,
+    addr1,
+    ROUND(dist),
+    mapy,
+    mapx,
+    'unknown'
+FROM raw_place;
+
+
+-- 4. 데이터 삽입 결과 확인
+
+SELECT 'raw_place' AS table_name,
+       COUNT(*) AS row_count FROM raw_place
+UNION ALL
+SELECT 'stadium', COUNT(*) FROM stadium
+UNION ALL
+SELECT 'place_type', COUNT(*) FROM place_type
+UNION ALL
+SELECT 'place', COUNT(*) FROM place
+UNION ALL
+SELECT 'fan', COUNT(*) FROM fan
+UNION ALL
+SELECT 'travel', COUNT(*) FROM travel
+UNION ALL
+SELECT 'travel_plan', COUNT(*) FROM travel_plan;
+
+USE baseballtrip;
+
+-- 1. 전체 테이블의 데이터 수 확인
+SELECT 'raw_place' AS table_name,
+       COUNT(*) AS row_count FROM raw_place
+UNION ALL
+SELECT 'stadium', COUNT(*) FROM stadium
+UNION ALL
+SELECT 'place_type', COUNT(*) FROM place_type
+UNION ALL
+SELECT 'place', COUNT(*) FROM place
+UNION ALL
+SELECT 'fan', COUNT(*) FROM fan
+UNION ALL
+SELECT 'travel', COUNT(*) FROM travel
+UNION ALL
+SELECT 'travel_plan', COUNT(*) FROM travel_plan;
+
+
+-- 2. 원본 데이터의 관광시설 유형별 개수 확인
+SELECT contenttypeid, COUNT(*) AS place_count
+FROM raw_place
+GROUP BY contenttypeid;
+
+
+-- 3. 야구장 데이터 확인
+SELECT * FROM stadium;
+
+
+-- 4. 관광시설 유형 데이터 확인
+SELECT * FROM place_type;
+
+
+-- 5. 최종 관광시설 데이터 확인
+SELECT * FROM place
+LIMIT 10;
+
+
+-- 6. 최종 관광시설 유형별 개수 확인
+SELECT type_id, COUNT(*) AS place_count
+FROM place
+GROUP BY type_id;
+
+
+-- 7. 문화시설 데이터 조회
+SELECT *
+FROM place
+WHERE type_id = 14;
+
+
+-- 8. JOIN을 활용한 문화시설 조회
+SELECT
+    p.place_id,
+    s.stadium_name,
+    p.place_name,
+    p.address,
+    p.distance,
+    p.indoor
+FROM place p
+JOIN stadium s
+    ON p.stadium_id = s.stadium_id
+WHERE p.type_id = 14
+ORDER BY s.stadium_id, p.distance;
+
+SELECT
+    (SELECT COUNT(*) FROM baseballtrip.raw_place) AS raw_count,
+    (SELECT COUNT(*) FROM baseballtrip.stadium) AS stadium_count,
+    (SELECT COUNT(*) FROM baseballtrip.place_type) AS type_count,
+    (SELECT COUNT(*) FROM baseballtrip.place) AS place_count;
+
+SELECT
+    p.place_id,
+    s.stadium_name,
+    p.place_name,
+    p.address,
+    p.distance,
+    p.indoor
+FROM baseballtrip.place p
+JOIN baseballtrip.stadium s
+    ON p.stadium_id = s.stadium_id
+WHERE p.type_id = 14
+ORDER BY s.stadium_id, p.distance;
+
+USE baseballtrip;
+
+-- 1. 창원NC파크 주변 실내시설 분류
+UPDATE place
+SET indoor = 'indoor'
+WHERE type_id = 14
+AND place_id IN (
+    1748884, 3432445, 130086, 130421,
+    790937, 4081878, 3440333
+);
+
+-- 2. 사직야구장 주변 실내시설 분류
+UPDATE place
+SET indoor = 'indoor'
+WHERE type_id = 14
+AND place_id IN (
+    130752, 130737, 2550799, 3017112,
+    1608725, 3487362, 1395604, 3507960,
+    129816, 130145, 1747870, 130381,
+    130252, 4114254, 3358855, 130797,
+    130749, 2763856, 3345515, 130801,
+    4154720, 4154672, 1607138
+);
+
+-- 3. 삼성 라이온즈 파크 주변 실내시설 분류
+UPDATE place
+SET indoor = 'indoor'
+WHERE type_id = 14
+AND place_id IN (
+    4152109, 3397707, 1856967, 2366240,
+    2366233, 130132, 2650449, 1115451,
+    2366227, 2555014
+);
+
+-- 4. 한화생명 볼파크 주변 실내시설 분류
+UPDATE place
+SET indoor = 'indoor'
+WHERE type_id = 14
+AND place_id IN (
+    129973, 3085034, 2758629, 1964617,
+    3038994, 3337734, 3038985, 130760,
+    2605913, 130393, 130803, 130420,
+    130258, 129836, 1622704, 2733503
+);
+
+-- 5. 기아 챔피언스 필드 주변 실내시설 분류
+UPDATE place
+SET indoor = 'indoor'
+WHERE type_id = 14
+AND place_id IN (
+    130058, 3403317, 2822357, 130033,
+    2779116, 129761, 130065, 3587727,
+    130208, 129782, 3446993, 130807,
+    3029365, 1745001, 3380156, 3406745,
+    2999735, 3029585, 130809, 2755010,
+    2953091, 130117, 130391, 3494628,
+    130810, 3402813, 3402620, 3412973,
+    129757, 2831782, 3440631, 130811,
+    231964, 3038297, 130835, 2953078,
+    2999376, 2999840, 3380298, 3401691,
+    3029616, 3413789, 3441618, 3442561,
+    3401583, 252654
+);
+
+-- 6. 실외 문화시설 분류
+UPDATE place
+SET indoor = 'outdoor'
+WHERE type_id = 14
+AND place_id = 969963;
+
+-- 7. 문화시설 실내외 분류 결과 확인
+SELECT indoor, COUNT(*) AS place_count
+FROM baseballtrip.place
+WHERE type_id = 14
+GROUP BY indoor;
+
+SELECT
+    s.stadium_name,
+    p.place_name,
+    p.address,
+    p.distance,
+    p.indoor
+FROM baseballtrip.place p
+JOIN baseballtrip.stadium s
+    ON p.stadium_id = s.stadium_id
+WHERE s.stadium_id = 1
+AND p.indoor = 'indoor'
+ORDER BY p.distance ASC;
+
+USE baseballtrip;
+
+-- 1. 테스트 야구팬 등록
+
+INSERT INTO fan (fan_id, nickname, favorite_team)
+VALUES
+(1, '공룡원정대', 'NC 다이노스'),
+(2, '부산갈매기', '롯데 자이언츠'),
+(3, '푸른사자', '삼성 라이온즈'),
+(4, '독수리팬', '한화 이글스'),
+(5, '호랑이팬', 'KIA 타이거즈');
+
+
+-- 2. 여행 계획 등록
+
+INSERT INTO travel (
+    travel_id, fan_id, stadium_id,
+    travel_name, start_date, end_date, game_cancel
+)
+VALUES
+(1, 1, 2, '부산 원정 직관 여행',
+ '2027-04-03', '2027-04-04', 0),
+
+(2, 2, 1, '창원 원정 직관 여행',
+ '2027-04-10', '2027-04-11', 1),
+
+(3, 3, 4, '대전 야구 여행',
+ '2027-04-17', '2027-04-18', 0),
+
+(4, 4, 3, '대구 원정 직관 여행',
+ '2027-04-24', '2027-04-25', 1),
+
+(5, 5, 1, '창원 관광 및 야구 여행',
+ '2027-05-01', '2027-05-02', 0),
+
+(6, 1, 5, '광주 원정 직관 여행',
+ '2027-05-08', '2027-05-09', 0);
+
+
+-- 3. 세부 여행 일정 등록
+
+INSERT INTO travel_plan (
+    plan_id, travel_id, place_id,
+    visit_date, visit_time, memo
+)
+VALUES
+(1, 1, 130752,
+ '2027-04-03', '11:00:00', '경기 전 문화시설 방문'),
+
+(2, 1, 130737,
+ '2027-04-04', '13:00:00', '귀가 전 관광'),
+
+(3, 2, 2576085,
+ '2027-04-10', '12:00:00', '점심 식사'),
+
+(4, 2, 1748884,
+ '2027-04-10', '14:00:00', '경기취소 대체 일정'),
+
+(5, 2, 130086,
+ '2027-04-11', '11:00:00', '실내 문화시설 방문'),
+
+(6, 3, 129973,
+ '2027-04-17', '11:00:00', '경기 전 관광'),
+
+(7, 3, 3085034,
+ '2027-04-18', '13:00:00', '귀가 전 관광'),
+
+(8, 4, 4152109,
+ '2027-04-24', '14:00:00', '경기취소 대체 일정'),
+
+(9, 4, 3397707,
+ '2027-04-25', '11:00:00', '실내 문화시설 방문'),
+
+(10, 5, 2576085,
+ '2027-05-01', '12:00:00', '점심 식사'),
+
+(11, 5, 1748884,
+ '2027-05-01', '14:00:00', '경기 전 문화생활'),
+
+(12, 5, 130421,
+ '2027-05-02', '11:00:00', '귀가 전 관광'),
+
+(13, 6, 130058,
+ '2027-05-08', '11:00:00', '경기 전 관광'),
+
+(14, 6, 3403317,
+ '2027-05-09', '13:00:00', '문화시설 방문');
+
+
+-- 4. 데이터 삽입 결과 확인
+
+SELECT 'fan' AS table_name,
+       COUNT(*) AS row_count FROM fan
+UNION ALL
+SELECT 'travel', COUNT(*) FROM travel
+UNION ALL
+SELECT 'travel_plan', COUNT(*) FROM travel_plan;
+
+SELECT
+    f.nickname,
+    f.favorite_team,
+    t.travel_name,
+    s.stadium_name,
+    p.place_name,
+    tp.visit_date,
+    tp.visit_time,
+    tp.memo
+FROM fan f
+JOIN travel t
+    ON f.fan_id = t.fan_id
+JOIN stadium s
+    ON t.stadium_id = s.stadium_id
+JOIN travel_plan tp
+    ON t.travel_id = tp.travel_id
+JOIN place p
+    ON tp.place_id = p.place_id
+ORDER BY f.fan_id, tp.visit_date, tp.visit_time;
+
+-- 여기부터 시스템 구축은 끝이고 서비스를 위한 코드
+-- 기능 1. 야구장 주변 음식점 검색
+
+SELECT
+    s.stadium_name,
+    p.place_name,
+    p.address,
+    p.distance
+FROM baseballtrip.place p
+JOIN baseballtrip.stadium s
+    ON p.stadium_id = s.stadium_id
+WHERE s.stadium_id = 1
+AND p.type_id = 39
+AND p.distance <= 3000
+ORDER BY p.distance ASC;
+-- 기능 2. 야구장별 관광시설 유형 분석
+
+SELECT
+    s.stadium_name,
+    pt.type_name,
+    COUNT(p.place_id) AS place_count
+FROM baseballtrip.place p
+JOIN baseballtrip.stadium s
+    ON p.stadium_id = s.stadium_id
+JOIN baseballtrip.place_type pt
+    ON p.type_id = pt.type_id
+GROUP BY s.stadium_id, s.stadium_name,
+         pt.type_id, pt.type_name
+ORDER BY s.stadium_id, pt.type_id;
+-- 기능 3. 경기취소 시 실내 관광시설 조회
+
+SELECT
+    f.nickname,
+    t.travel_name,
+    s.stadium_name,
+    p.place_name,
+    p.address,
+    p.distance
+FROM baseballtrip.travel t
+JOIN baseballtrip.fan f
+    ON t.fan_id = f.fan_id
+JOIN baseballtrip.stadium s
+    ON t.stadium_id = s.stadium_id
+JOIN baseballtrip.place p
+    ON s.stadium_id = p.stadium_id
+WHERE t.game_cancel = 1
+AND p.indoor = 'indoor'
+ORDER BY t.travel_id, p.distance;
+-- 기능 4. 이용자별 여행 일정 조회
+
+SELECT
+    f.nickname,
+    t.travel_name,
+    s.stadium_name,
+    p.place_name,
+    tp.visit_date,
+    tp.visit_time,
+    tp.memo
+FROM baseballtrip.fan f
+JOIN baseballtrip.travel t
+    ON f.fan_id = t.fan_id
+JOIN baseballtrip.stadium s
+    ON t.stadium_id = s.stadium_id
+JOIN baseballtrip.travel_plan tp
+    ON t.travel_id = tp.travel_id
+JOIN baseballtrip.place p
+    ON tp.place_id = p.place_id
+WHERE f.fan_id = 1
+ORDER BY t.travel_id,
+         tp.visit_date,
+         tp.visit_time;
+-- 기능 5. 여행 일정 등록 빈도 분석
+
+SELECT
+    p.place_name,
+    s.stadium_name,
+    COUNT(tp.plan_id) AS selection_count
+FROM baseballtrip.travel_plan tp
+JOIN baseballtrip.place p
+    ON tp.place_id = p.place_id
+JOIN baseballtrip.stadium s
+    ON p.stadium_id = s.stadium_id
+GROUP BY p.place_id, p.place_name,
+         s.stadium_name
+ORDER BY selection_count DESC,
+         p.place_id ASC
+LIMIT 10;
+USE baseballtrip;
+
+-- 테스트 이용자 이름 변경
+
+UPDATE fan
+SET nickname = '유연'
+WHERE fan_id = 1;
+
+UPDATE fan
+SET nickname = '정욱'
+WHERE fan_id = 2;
+
+UPDATE fan
+SET nickname = '동성'
+WHERE fan_id = 3;
+
+UPDATE fan
+SET nickname = '유민'
+WHERE fan_id = 4;
+
+UPDATE fan
+SET nickname = '승은'
+WHERE fan_id = 5;
+
+-- 변경 결과 확인
+
+SELECT *
+FROM fan
+ORDER BY fan_id;
+SELECT
+    f.nickname,
+    f.favorite_team,
+    t.travel_name,
+    s.stadium_name,
+    t.start_date,
+    t.end_date,
+    t.game_cancel
+FROM baseballtrip.fan f
+JOIN baseballtrip.travel t
+    ON f.fan_id = t.fan_id
+JOIN baseballtrip.stadium s
+    ON t.stadium_id = s.stadium_id
+ORDER BY f.fan_id;
+
+-- 최종 데이터베이스 구축 결과 확인
+
+SELECT 'raw_place' AS table_name,
+       COUNT(*) AS row_count FROM baseballtrip.raw_place
+UNION ALL
+SELECT 'stadium', COUNT(*) FROM baseballtrip.stadium
+UNION ALL
+SELECT 'place_type', COUNT(*) FROM baseballtrip.place_type
+UNION ALL
+SELECT 'place', COUNT(*) FROM baseballtrip.place
+UNION ALL
+SELECT 'fan', COUNT(*) FROM baseballtrip.fan
+UNION ALL
+SELECT 'travel', COUNT(*) FROM baseballtrip.travel
+UNION ALL
+SELECT 'travel_plan', COUNT(*) FROM baseballtrip.travel_plan;
+
+-- 야구장별 관광시설 수 비교
+
+SELECT
+    s.stadium_name,
+    COUNT(p.place_id) AS place_count
+FROM baseballtrip.stadium s
+LEFT JOIN baseballtrip.place p
+    ON s.stadium_id = p.stadium_id
+GROUP BY s.stadium_id, s.stadium_name
+ORDER BY place_count DESC;
